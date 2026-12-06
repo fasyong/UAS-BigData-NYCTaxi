@@ -1,0 +1,239 @@
+
+=================== [00:57:32] S1: Matikan YARN sementara (hemat RAM), nyalakan Kafka + Cassandra ===================
+ Container proyek-uas-nyc-taxi-nodemanager-1  Stopping
+ Container proyek-uas-nyc-taxi-resourcemanager-1  Stopping
+ Container proyek-uas-nyc-taxi-nodemanager-1  Stopped
+ Container proyek-uas-nyc-taxi-resourcemanager-1  Stopped
+ Container proyek-uas-nyc-taxi-kafka-1  Running
+ Container proyek-uas-nyc-taxi-cassandra-1  Running
+NAME                                 IMAGE                 COMMAND                  SERVICE        CREATED          STATUS          PORTS
+proyek-uas-nyc-taxi-cassandra-1      cassandra:5.0         "docker-entrypoint.s…"   cassandra      2 minutes ago    Up 2 minutes    7000-7001/tcp, 7199/tcp, 9160/tcp, 0.0.0.0:9042->9042/tcp
+proyek-uas-nyc-taxi-datanode-1       apache/hadoop:3.4.2   "/usr/local/bin/dumb…"   datanode       15 minutes ago   Up 15 minutes   
+proyek-uas-nyc-taxi-kafka-1          apache/kafka:3.9.2    "/__cacert_entrypoin…"   kafka          2 minutes ago    Up 2 minutes    9092/tcp
+proyek-uas-nyc-taxi-namenode-1       apache/hadoop:3.4.2   "/usr/local/bin/dumb…"   namenode       15 minutes ago   Up 15 minutes   0.0.0.0:9870->9870/tcp
+proyek-uas-nyc-taxi-spark-master-1   spark:3.5.9-python3   "/opt/entrypoint.sh …"   spark-master   22 minutes ago   Up 22 minutes   0.0.0.0:7077->7077/tcp, 0.0.0.0:8080->8080/tcp
+proyek-uas-nyc-taxi-spark-worker-1   spark:3.5.9-python3   "/opt/entrypoint.sh …"   spark-worker   22 minutes ago   Up 22 minutes   0.0.0.0:8081->8081/tcp
+
+=================== [00:57:33] S2: Siapkan topic Kafka dan tabel Cassandra ===================
+Menunggu Cassandra siap (status UN, biasanya ~1 menit)...
+. node UN.
+Menunggu port CQL 9042 menerima koneksi...
+ siap.
+
+CREATE TABLE uas.ringkasan_per_menit (
+    kategori text,
+    waktu_mulai timestamp,
+    jumlah bigint,
+    ke_bandara bigint,
+    rata_tarif double,
+    total double,
+    total_tip double,
+    PRIMARY KEY (kategori, waktu_mulai)
+) WITH CLUSTERING ORDER BY (waktu_mulai DESC)
+    AND additional_write_policy = '99p'
+    AND allow_auto_snapshot = true
+    AND bloom_filter_fp_chance = 0.01
+    AND caching = {'keys': 'ALL', 'rows_per_partition': 'NONE'}
+    AND cdc = false
+    AND comment = ''
+    AND compaction = {'class': 'org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy', 'max_threshold': '32', 'min_threshold': '4'}
+    AND compression = {'chunk_length_in_kb': '16', 'class': 'org.apache.cassandra.io.compress.LZ4Compressor'}
+    AND memtable = 'default'
+    AND crc_check_chance = 1.0
+    AND default_time_to_live = 0
+    AND extensions = {}
+    AND gc_grace_seconds = 864000
+    AND incremental_backups = true
+    AND max_index_interval = 2048
+    AND memtable_flush_period_in_ms = 0
+    AND min_index_interval = 128
+    AND read_repair = 'BLOCKING'
+    AND speculative_retry = '99p';
+Created topic transaksi.
+Topic: transaksi	TopicId: MgksvYqRQ4G0jn4wt_oMqg	PartitionCount: 3	ReplicationFactor: 1	Configs: 
+	Topic: transaksi	Partition: 0	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: transaksi	Partition: 1	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: transaksi	Partition: 2	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+
+=================== [00:57:50] S3: Siapkan event JSON Lines dari data bersih (2 hari pertama) ===================
+Ambil 2 hari mulai 2025-05-01
+Jumlah event: 273,328
+
+=================== [00:58:22] S4: Jalankan job streaming di latar belakang (log: logs/streaming_job.log) ===================
+[batch 0] 0 baris ringkasan ditulis ke Cassandra
+26/12/05 17:59:20 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 10000 milliseconds, but spent 19119 milliseconds
+
+=================== [00:59:23] S5: Kirim event ke Kafka bertahap ===================
+28
+Mengirim 28 bagian ke topic 'transaksi' (jeda 5s)...
+  00:59:31  bagian_000.jsonl: 10000 event  (total 10000)
+  00:59:39  bagian_001.jsonl: 10000 event  (total 20000)
+  00:59:47  bagian_002.jsonl: 10000 event  (total 30000)
+  00:59:55  bagian_003.jsonl: 10000 event  (total 40000)
+  01:00:03  bagian_004.jsonl: 10000 event  (total 50000)
+  01:00:10  bagian_005.jsonl: 10000 event  (total 60000)
+  01:00:17  bagian_006.jsonl: 10000 event  (total 70000)
+  01:00:25  bagian_007.jsonl: 10000 event  (total 80000)
+  01:00:32  bagian_008.jsonl: 10000 event  (total 90000)
+  01:00:39  bagian_009.jsonl: 10000 event  (total 100000)
+  01:00:47  bagian_010.jsonl: 10000 event  (total 110000)
+  01:00:54  bagian_011.jsonl: 10000 event  (total 120000)
+  01:01:01  bagian_012.jsonl: 10000 event  (total 130000)
+  01:01:08  bagian_013.jsonl: 10000 event  (total 140000)
+  01:01:15  bagian_014.jsonl: 10000 event  (total 150000)
+  01:01:22  bagian_015.jsonl: 10000 event  (total 160000)
+  01:01:29  bagian_016.jsonl: 10000 event  (total 170000)
+  01:01:36  bagian_017.jsonl: 10000 event  (total 180000)
+  01:01:43  bagian_018.jsonl: 10000 event  (total 190000)
+  01:01:50  bagian_019.jsonl: 10000 event  (total 200000)
+  01:01:57  bagian_020.jsonl: 10000 event  (total 210000)
+  01:02:05  bagian_021.jsonl: 10000 event  (total 220000)
+  01:02:14  bagian_022.jsonl: 10000 event  (total 230000)
+  01:02:23  bagian_023.jsonl: 10000 event  (total 240000)
+  01:02:30  bagian_024.jsonl: 10000 event  (total 250000)
+  01:02:37  bagian_025.jsonl: 10000 event  (total 260000)
+  01:02:45  bagian_026.jsonl: 10000 event  (total 270000)
+  01:02:52  bagian_027.jsonl: 3328 event  (total 273328)
+Selesai: 273328 event terkirim.
+transaksi:0:89165
+transaksi:1:97231
+transaksi:2:86932
+
+=================== [01:02:58] S6: Tunggu micro-batch terakhir diproses ===================
+[batch 15] 555 baris ringkasan ditulis ke Cassandra
+[batch 16] 244 baris ringkasan ditulis ke Cassandra
+[batch 17] 211 baris ringkasan ditulis ke Cassandra
+[batch 18] 230 baris ringkasan ditulis ke Cassandra
+[batch 19] 550 baris ringkasan ditulis ke Cassandra
+[batch 20] 251 baris ringkasan ditulis ke Cassandra
+[batch 21] 84 baris ringkasan ditulis ke Cassandra
+[batch 22] 0 baris ringkasan ditulis ke Cassandra
+
+=================== [01:03:43] S7: Hasil di Cassandra ===================
+
+ kategori | waktu_mulai                     | jumlah | ke_bandara | rata_tarif | total  | total_tip
+----------+---------------------------------+--------+------------+------------+--------+-----------
+   Queens | 2025-05-02 23:59:00.000000+0000 |      9 |          8 |      71.68 | 645.12 |     70.03
+   Queens | 2025-05-02 23:58:00.000000+0000 |      7 |          5 |      49.76 | 348.34 |     39.08
+   Queens | 2025-05-02 23:57:00.000000+0000 |      4 |          2 |      36.49 | 145.94 |        10
+   Queens | 2025-05-02 23:56:00.000000+0000 |     10 |          8 |      43.64 |  436.4 |     29.43
+   Queens | 2025-05-02 23:55:00.000000+0000 |      8 |          6 |      59.07 | 472.57 |     26.77
+   Queens | 2025-05-02 23:54:00.000000+0000 |      3 |          2 |      72.92 | 218.75 |     19.81
+   Queens | 2025-05-02 23:53:00.000000+0000 |      9 |          5 |      46.22 | 415.97 |     27.86
+   Queens | 2025-05-02 23:52:00.000000+0000 |      3 |          2 |      24.86 |  74.59 |         0
+   Queens | 2025-05-02 23:51:00.000000+0000 |      2 |          2 |      75.75 |  151.5 |     24.67
+   Queens | 2025-05-02 23:50:00.000000+0000 |      5 |          4 |      63.08 | 315.38 |     22.19
+   Queens | 2025-05-02 23:49:00.000000+0000 |      3 |          3 |      78.85 | 236.54 |     37.36
+   Queens | 2025-05-02 23:48:00.000000+0000 |      9 |          6 |      41.57 | 374.09 |     30.18
+   Queens | 2025-05-02 23:47:00.000000+0000 |     14 |         11 |      64.13 | 897.81 |     90.41
+   Queens | 2025-05-02 23:46:00.000000+0000 |      8 |          6 |      67.26 | 538.06 |      42.3
+   Queens | 2025-05-02 23:45:00.000000+0000 |      8 |          6 |      77.01 | 616.04 |     70.61
+   Queens | 2025-05-02 23:44:00.000000+0000 |      9 |          7 |      48.61 |  437.5 |       5.6
+   Queens | 2025-05-02 23:43:00.000000+0000 |      5 |          5 |      90.91 | 454.56 |     45.24
+   Queens | 2025-05-02 23:42:00.000000+0000 |      7 |          6 |      75.08 | 525.56 |     82.64
+   Queens | 2025-05-02 23:41:00.000000+0000 |      9 |          5 |       60.7 |  546.3 |     53.62
+   Queens | 2025-05-02 23:40:00.000000+0000 |     16 |         11 |      56.65 |  906.4 |        69
+
+(20 rows)
+
+ waktu_mulai                     | jumlah | total   | rata_tarif | ke_bandara
+---------------------------------+--------+---------+------------+------------
+ 2025-05-02 23:59:00.000000+0000 |    118 | 2885.25 |      24.45 |          0
+ 2025-05-02 23:58:00.000000+0000 |    143 | 3354.02 |      23.45 |          0
+ 2025-05-02 23:57:00.000000+0000 |    124 | 3018.61 |      24.34 |          0
+ 2025-05-02 23:56:00.000000+0000 |    141 | 3239.33 |      22.97 |          0
+ 2025-05-02 23:55:00.000000+0000 |    124 | 2714.23 |      21.89 |          0
+ 2025-05-02 23:54:00.000000+0000 |    126 | 3137.35 |       24.9 |          0
+ 2025-05-02 23:53:00.000000+0000 |    120 | 2794.66 |      23.29 |          0
+ 2025-05-02 23:52:00.000000+0000 |    142 | 3462.91 |      24.39 |          0
+ 2025-05-02 23:51:00.000000+0000 |    111 |  2598.8 |      23.41 |          0
+ 2025-05-02 23:50:00.000000+0000 |    117 | 2857.24 |      24.42 |          0
+
+(10 rows)
+
+ waktu_mulai                     | jumlah | total
+---------------------------------+--------+--------
+ 2025-05-01 08:59:00.000000+0000 |      3 |  82.35
+ 2025-05-01 08:58:00.000000+0000 |      4 | 224.13
+ 2025-05-01 08:57:00.000000+0000 |      6 | 186.72
+ 2025-05-01 08:56:00.000000+0000 |      6 | 368.77
+ 2025-05-01 08:55:00.000000+0000 |      9 | 741.39
+ 2025-05-01 08:54:00.000000+0000 |     10 | 439.88
+ 2025-05-01 08:53:00.000000+0000 |      4 | 243.54
+ 2025-05-01 08:52:00.000000+0000 |      3 | 224.77
+ 2025-05-01 08:51:00.000000+0000 |      4 | 280.79
+ 2025-05-01 08:50:00.000000+0000 |      4 | 149.39
+ 2025-05-01 08:49:00.000000+0000 |      7 | 236.75
+ 2025-05-01 08:48:00.000000+0000 |      6 | 317.45
+ 2025-05-01 08:47:00.000000+0000 |      4 | 234.29
+ 2025-05-01 08:46:00.000000+0000 |      4 | 290.87
+ 2025-05-01 08:45:00.000000+0000 |      5 | 317.69
+ 2025-05-01 08:43:00.000000+0000 |      7 |  473.4
+ 2025-05-01 08:42:00.000000+0000 |      8 | 531.35
+ 2025-05-01 08:41:00.000000+0000 |      7 |  556.2
+ 2025-05-01 08:40:00.000000+0000 |      6 | 235.35
+ 2025-05-01 08:39:00.000000+0000 |      3 | 150.68
+ 2025-05-01 08:38:00.000000+0000 |      4 | 243.99
+ 2025-05-01 08:37:00.000000+0000 |      5 | 195.63
+ 2025-05-01 08:36:00.000000+0000 |      5 | 357.11
+ 2025-05-01 08:35:00.000000+0000 |      7 | 446.61
+ 2025-05-01 08:34:00.000000+0000 |      6 | 312.81
+ 2025-05-01 08:33:00.000000+0000 |      9 | 541.46
+ 2025-05-01 08:32:00.000000+0000 |      4 | 222.59
+ 2025-05-01 08:31:00.000000+0000 |      6 | 422.99
+ 2025-05-01 08:30:00.000000+0000 |      4 | 457.38
+ 2025-05-01 08:29:00.000000+0000 |      5 | 376.09
+ 2025-05-01 08:28:00.000000+0000 |      6 |    493
+ 2025-05-01 08:27:00.000000+0000 |      7 | 343.79
+ 2025-05-01 08:26:00.000000+0000 |      4 | 242.32
+ 2025-05-01 08:25:00.000000+0000 |      5 | 353.51
+ 2025-05-01 08:24:00.000000+0000 |     14 | 846.03
+ 2025-05-01 08:23:00.000000+0000 |      5 | 322.65
+ 2025-05-01 08:22:00.000000+0000 |      3 | 132.36
+ 2025-05-01 08:21:00.000000+0000 |      7 | 416.94
+ 2025-05-01 08:20:00.000000+0000 |      6 | 440.41
+ 2025-05-01 08:19:00.000000+0000 |      6 | 404.22
+ 2025-05-01 08:18:00.000000+0000 |      3 | 144.57
+ 2025-05-01 08:17:00.000000+0000 |      6 | 419.48
+ 2025-05-01 08:16:00.000000+0000 |     11 | 804.31
+ 2025-05-01 08:15:00.000000+0000 |      5 | 378.69
+ 2025-05-01 08:14:00.000000+0000 |      9 | 626.01
+ 2025-05-01 08:13:00.000000+0000 |      8 | 510.52
+ 2025-05-01 08:12:00.000000+0000 |      9 | 393.86
+ 2025-05-01 08:11:00.000000+0000 |      7 | 544.97
+ 2025-05-01 08:10:00.000000+0000 |      7 |  443.1
+ 2025-05-01 08:09:00.000000+0000 |      7 | 456.09
+ 2025-05-01 08:08:00.000000+0000 |      6 | 397.81
+ 2025-05-01 08:07:00.000000+0000 |     13 | 683.46
+ 2025-05-01 08:06:00.000000+0000 |      5 | 377.19
+ 2025-05-01 08:05:00.000000+0000 |      8 |  549.7
+ 2025-05-01 08:04:00.000000+0000 |      8 | 603.84
+ 2025-05-01 08:03:00.000000+0000 |      4 | 123.13
+ 2025-05-01 08:02:00.000000+0000 |      9 | 439.03
+ 2025-05-01 08:01:00.000000+0000 |      5 | 452.54
+ 2025-05-01 08:00:00.000000+0000 |      8 | 413.74
+
+(59 rows)
+
+ kategori      | menit_terekam | total_perjalanan
+---------------+---------------+------------------
+         Bronx |          1238 |             1900
+      Brooklyn |          2386 |             6910
+           EWR |             3 |                3
+     Manhattan |          2880 |           242222
+        Queens |          2706 |            22275
+ Staten Island |            18 |               18
+
+(6 rows)
+
+Warnings :
+Aggregation query used on multiple partition keys (IN restriction)
+
+
+=================== [01:03:44] S8: Hentikan job streaming ===================
+ Container proyek-uas-nyc-taxi-spark-master-1  Restarting
+ Container proyek-uas-nyc-taxi-spark-worker-1  Restarting
+ Container proyek-uas-nyc-taxi-spark-master-1  Started
+ Container proyek-uas-nyc-taxi-spark-worker-1  Started
+
+STATUS: SELESAI STREAMING 01:03:48

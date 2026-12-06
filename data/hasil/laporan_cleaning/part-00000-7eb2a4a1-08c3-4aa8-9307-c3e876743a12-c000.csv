@@ -1,0 +1,8 @@
+urutan,langkah,jumlah_baris
+0,data mentah,4591845
+1,hapus duplikat,4591845
+2,hapus nilai kosong di kolom kunci,4591845
+3,buang tanggal di luar bulan file,4591821
+4,"buang nilai tidak wajar (jarak, durasi, tarif, zona)",4048150
+5,buang kecepatan > 80 mph (tidak masuk akal di kota),4047966
+6,data bersih akhir,4047966

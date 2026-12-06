@@ -1,0 +1,10 @@
+# Data besar tidak di-commit; unduh ulang dengan scripts/download_data.py
+data/trips/
+data/*.csv
+*.parquet
+*.part
+__pycache__/
+.ipynb_checkpoints/
+data/event/
+logs/*percobaan*.log
+mulai_dari.txt
