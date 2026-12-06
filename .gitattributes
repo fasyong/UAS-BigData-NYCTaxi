@@ -1,0 +1,9 @@
+# Skrip shell harus berakhiran LF supaya jalan di macOS/Linux dan di dalam container.
+*.sh      text eol=lf
+*.command text eol=lf
+*.py      text eol=lf
+*.cql     text eol=lf
+config    text eol=lf
+*.yml     text eol=lf
+# Skrip Windows tetap CRLF.
+*.bat     text eol=crlf

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Menjalankan seluruh jalur wajib dari awal sampai akhir, log ke logs/run_all.log.
-# Pakai (Git Bash): bash run_all.sh [langkah_mulai]   contoh: bash run_all.sh 4
+# Pakai (Git Bash / macOS Terminal / Linux): bash run_all.sh [langkah_mulai]   contoh: bash run_all.sh 4
 set -uo pipefail
 export MSYS_NO_PATHCONV=1   # cegah Git Bash mengubah /opt/... jadi C:/Program Files/Git/opt/...
 cd "$(dirname "$0")"
@@ -14,6 +14,7 @@ jalan() { local no=$1; shift; "$@" || gagal "$no" $?; }
 
 if [ "$MULAI" -le 0 ]; then
   tahap 0 "Menunggu Docker Desktop siap"
+  if [ "$(uname)" = "Darwin" ] && ! docker info >/dev/null 2>&1; then open -a Docker || true; fi
   for i in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 5; done
   jalan 0 docker info --format 'Docker {{.ServerVersion}}, RAM {{.MemTotal}} byte, CPU {{.NCPU}}'
 fi

@@ -1,10 +1,15 @@
 # Proyek UAS Analisis Big Data - NYC Yellow Taxi
 # Klaster: HDFS (namenode, datanode) + YARN (resourcemanager, nodemanager) + Spark standalone
 # Sumber konfigurasi: dokumen instruksi UAS ABD (image resmi apache/hadoop dan spark)
+#
+# macOS Apple Silicon (M1/M2/M3/M4): image apache/hadoop hanya tersedia untuk amd64, jadi service
+# Hadoop diberi `platform: linux/amd64` dan dijalankan lewat emulasi Rosetta di Docker Desktop.
+# Image Spark, Kafka, dan Cassandra sudah multi-arsitektur (arm64 native).
 
 services:
   namenode:
     image: apache/hadoop:3.4.2
+    platform: linux/amd64
     hostname: namenode
     command: ["hdfs", "namenode"]
     ports:
@@ -19,6 +24,7 @@ services:
 
   datanode:
     image: apache/hadoop:3.4.2
+    platform: linux/amd64
     hostname: datanode
     command: ["hdfs", "datanode"]
     env_file:
@@ -26,6 +32,7 @@ services:
 
   resourcemanager:
     image: apache/hadoop:3.4.2
+    platform: linux/amd64
     hostname: resourcemanager
     command: ["yarn", "resourcemanager"]
     ports:
@@ -37,6 +44,7 @@ services:
 
   nodemanager:
     image: apache/hadoop:3.4.2
+    platform: linux/amd64
     hostname: nodemanager
     command: ["yarn", "nodemanager"]
     env_file:

@@ -32,10 +32,20 @@ Kamus data resmi: https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_t
 ## Struktur folder
 
 ```
-proyek-uas-nyc-taxi/
+UAS-BigData-NYCTaxi/
 ├── docker-compose.yml        # 6 service wajib + kafka & cassandra (profile "streaming")
 ├── config                    # konfigurasi Hadoop (variabel lingkungan)
-├── data/                     # dataset mentah + hasil ekspor (tidak di-commit)
+├── run_all.sh                # jalur wajib sekali jalan (langkah 0-8), log ke logs/run_all.log
+├── run_streaming.sh          # jalur bonus sekali jalan, log ke logs/run_streaming.log
+├── jalankan_semua.bat        # Windows: klik dua kali -> run_all.sh lewat Git Bash
+├── jalankan_streaming.bat    # Windows: klik dua kali -> run_streaming.sh
+├── jalankan_semua.command    # macOS: klik dua kali di Finder -> run_all.sh
+├── jalankan_streaming.command# macOS: klik dua kali di Finder -> run_streaming.sh
+├── data/
+│   ├── trips/                # Parquet mentah TLC (TIDAK di-commit, unduh ulang)
+│   ├── event/                # potongan event untuk Kafka (TIDAK di-commit, dibuat ulang)
+│   ├── hasil/                # hasil analisis CSV dari HDFS (di-commit, hasil run asli)
+│   └── SUMBER_DATA.txt       # tanggal & sumber unduhan
 ├── jobs/
 │   ├── 01_cleaning.py        # pembersihan + join zona -> /clean/trips (Parquet)
 │   ├── 02_analisis.py        # Q1–Q5 -> /output (Parquet) + /output_csv (CSV)
@@ -52,25 +62,62 @@ proyek-uas-nyc-taxi/
 │   ├── kirim_event.sh        # kirim event ke Kafka bertahap
 │   ├── init.cql              # skema Cassandra
 │   └── contoh_kueri.cql      # kueri demo
-└── scripts/
-    ├── download_data.py      # unduh data TLC
-    ├── load_to_hdfs.sh       # salin data ke HDFS
-    ├── export_hasil.sh       # ambil hasil CSV dari HDFS ke data/hasil/
-    └── visualisasi.py        # buat grafik PNG ke grafik/
+├── scripts/
+│   ├── download_data.py      # unduh data TLC
+│   ├── load_to_hdfs.sh       # salin data ke HDFS
+│   ├── export_hasil.sh       # ambil hasil CSV dari HDFS ke data/hasil/
+│   └── visualisasi.py        # buat grafik PNG ke grafik/
+├── grafik/                   # 10 grafik PNG hasil run asli (dipakai di laporan)
+├── logs/                     # log run asli (run_all, run_streaming, streaming_job)
+└── laporan/
+    └── Laporan_UAS_ABD_NYC_Taxi.docx
 ```
+
+Hasil di `data/hasil/`, `grafik/`, dan `logs/` berasal dari run sungguhan dengan data Mei 2025
+(4.591.845 baris mentah → 4.047.966 baris bersih), jadi bisa diperiksa tanpa menjalankan ulang klaster.
 
 ## Prasyarat
 
-- Docker Desktop (Windows/macOS) atau Docker Engine + Compose plugin. Alokasikan RAM Docker minimal 6 GB.
-- Python 3 di laptop (untuk unduh data dan grafik).
-- Di Windows, jalankan skrip `.sh` dengan **Git Bash** atau **WSL**.
+- Docker Desktop (Windows/macOS) atau Docker Engine + Compose plugin (Linux).
+  Alokasikan RAM Docker minimal 6 GB (8 GB lebih nyaman): *Settings → Resources → Memory*.
+- Python 3 di laptop (untuk unduh data dan grafik). Di macOS perintahnya `python3` dan `pip3`.
+- **Windows:** jalankan skrip `.sh` dengan **Git Bash** atau **WSL**, atau klik dua kali file `.bat`.
+- **macOS:** jalankan skrip `.sh` langsung di **Terminal**, atau klik dua kali file `.command` di Finder.
+
+### Catatan khusus macOS
+
+- **Apple Silicon (M1/M2/M3/M4):** image resmi `apache/hadoop` hanya tersedia untuk amd64, jadi
+  `docker-compose.yml` memasang `platform: linux/amd64` pada keempat service Hadoop. Pastikan
+  *Settings → General → "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"* aktif di Docker Desktop.
+  Spark, Kafka, dan Cassandra berjalan native arm64. Mac Intel tidak perlu pengaturan apa pun.
+- **Klik dua kali `.command` diblokir** ("cannot be opened because it is from an unidentified developer"):
+  klik kanan → *Open* sekali, atau jalankan dari Terminal: `bash run_all.sh`.
+  Jika muncul "Permission denied": `chmod +x *.command *.sh`.
+- Folder proyek sebaiknya di dalam folder home (mis. `~/Documents/...`) supaya bisa di-mount Docker Desktop.
+
+## Cara cepat (sekali jalan)
+
+```bash
+# Jalur wajib: unduh data, nyalakan klaster, HDFS, cleaning, MapReduce, Q1–Q5, MLlib, ekspor hasil
+bash run_all.sh            # atau mulai dari langkah tertentu: bash run_all.sh 4
+# Jalur bonus Kafka + Cassandra (setelah run_all.sh selesai)
+bash run_streaming.sh
+# Grafik
+pip3 install pandas matplotlib && python3 scripts/visualisasi.py
+```
+
+Windows: klik dua kali `jalankan_semua.bat` lalu `jalankan_streaming.bat`.
+macOS: klik dua kali `jalankan_semua.command` lalu `jalankan_streaming.command`.
+Status akhir tertulis di log: `STATUS: SELESAI SEMUA` dan `STATUS: SELESAI STREAMING`.
+
+Langkah manual di bawah ini sama isinya, berguna untuk demo atau bila ada langkah yang gagal.
 
 ## Cara menjalankan
 
 ```bash
 # 1. Unduh data (sekali saja)
-python scripts/download_data.py              # default bulan 2025-05
-# python scripts/download_data.py 2025-05 2025-06   # bila ingin lebih dari satu bulan
+python3 scripts/download_data.py             # default bulan 2025-05 (Windows: python)
+# python3 scripts/download_data.py 2025-05 2025-06   # bila ingin lebih dari satu bulan
 
 # 2. Nyalakan klaster
 docker compose up -d
@@ -101,8 +148,8 @@ docker compose exec spark-master /opt/spark/bin/spark-submit \
 
 # 8. Ambil hasil & buat grafik
 bash scripts/export_hasil.sh
-pip install pandas matplotlib
-python scripts/visualisasi.py                # grafik PNG di folder grafik/
+pip3 install pandas matplotlib               # Windows: pip
+python3 scripts/visualisasi.py               # Windows: python                # grafik PNG di folder grafik/
 ```
 
 > `docker compose down` menghapus isi HDFS. Data asli tetap aman di `data/`; ulangi langkah 3 dan seterusnya setelah klaster dibuat ulang.
@@ -194,6 +241,10 @@ Jumlah baris tiap langkah disimpan di `output/laporan_cleaning` untuk tabel di l
 | Job streaming tidak mendapat resource | Jangan jalankan job batch bersamaan; skrip sudah membatasi `--total-executor-cores 1` |
 | `cqlsh` gagal terhubung | Cassandra belum siap; tunggu `nodetool status` menampilkan `UN` |
 | Ringkasan di Cassandra kosong padahal event terkirim | Checkpoint lama sudah melewati offset; hapus checkpoint (lihat bagian bonus) lalu kirim ulang |
+| macOS: `exec format error` / container Hadoop crash di Apple Silicon | Aktifkan Rosetta di Docker Desktop (lihat Catatan khusus macOS); jangan hapus `platform: linux/amd64` |
+| macOS: port 7000/5000 bentrok AirPlay | Proyek ini tidak memakai port itu; bila mengubah port, matikan *AirPlay Receiver* di System Settings |
+| `$'\r': command not found` | Skrip tersimpan dengan akhiran CRLF; repo memakai `.gitattributes` agar `.sh` selalu LF — clone ulang atau `sed -i '' $'s/\r$//' *.sh` (macOS) |
+| Hadoop Streaming (Python) dilewati | Image `apache/hadoop` tidak berisi `python3`; wordcount bawaan Hadoop sudah memenuhi syarat MapReduce |
 | Unduhan data gagal 403 | Coba lagi beberapa menit kemudian atau unduh manual dari halaman TLC ke `data/trips/` |
 
 ## Referensi kode
